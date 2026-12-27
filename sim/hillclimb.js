@@ -24,14 +24,14 @@ const RUNS = (process.env.RUNS || process.argv[5] || '0').split(',').map(Number)
 const PIN = process.env.PIN ? JSON.parse(process.env.PIN) : {};
 // Throughput peaks at about one worker per performance core (an M3 Max's 10, plus 2): more workers on the efficiency cores slow everyone.
 let NW = +(process.env.NW || Math.min(12, Math.max(1, os.cpus().length - 1)));
-// Cores come from cpu-slots (~/dev/dotfiles/bin), the pool every repo on this machine shares: a search holds NW slots
+// Cores come from the job tool (~/dev/dotfiles/bin), the pool every repo on this machine shares: a search holds NW slots
 // (--bg, so 2 stay free for single runs) and shrinks NW to the grant. The worker count doesn't change results.
 function takeSlots(bg) {
-  if (process.env.CPU_SLOTS_HELD) { NW = Math.min(NW, +process.env.CPU_SLOTS_HELD); return Promise.resolve(); }
-  const env = { ...process.env }; delete env.CPU_SLOTS_HELD;
-  const h = require('child_process').spawn('cpu-slots', ['--hold', '--slots', String(NW), ...(bg ? ['--bg'] : [])], { stdio: ['pipe', 'pipe', 'inherit'], env });
+  if (process.env.JOB_CORES) { NW = Math.min(NW, +process.env.JOB_CORES); return Promise.resolve(); }
+  const env = { ...process.env }; delete env.JOB_CORES;
+  const h = require('child_process').spawn('job', ['--hold', '--cores', String(NW), ...(bg ? ['--bg'] : [])], { stdio: ['pipe', 'pipe', 'inherit'], env });
   return new Promise(res => {
-    h.on('error', () => { console.log('cpu-slots not on PATH (ln -s ~/dev/dotfiles/bin/cpu-slots ~/.local/bin/); running unpooled'); res(); });
+    h.on('error', () => { console.log('job not on PATH (ln -s ~/dev/dotfiles/bin/job ~/.local/bin/); running unpooled'); res(); });
     h.stdout.once('data', d => { const m = /granted (\d+)/.exec(d.toString()); if (m) NW = Math.min(NW, +m[1]); h.unref(); res(); });
   });
 }
